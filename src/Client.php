@@ -6,12 +6,18 @@ namespace ServerSMTP;
 
 final class Client
 {
-    public const VERSION = '0.3.1';
+    public const VERSION = '0.3.2';
     private const DEFAULT_BASE_URL = 'https://api.serversmtp.ro';
 
     public readonly Emails $emails;
     public readonly Scheduled $scheduled;
     public readonly Events $events;
+    public readonly Resources $templates;
+    public readonly Resources $topics;
+    public readonly Resources $suppressions;
+    public readonly Resources $campaigns;
+    public readonly Resources $webhooks;
+    public readonly Resources $domains;
     private string $apiKey;
     private string $baseUrl;
     private int $timeout;
@@ -32,12 +38,43 @@ final class Client
         $this->emails = new Emails($this);
         $this->scheduled = new Scheduled($this);
         $this->events = new Events($this);
+        $this->templates = new Resources($this, '/v1/templates');
+        $this->topics = new Resources($this, '/v1/topics');
+        $this->suppressions = new Resources($this, '/v1/suppressions');
+        $this->campaigns = new Resources($this, '/v1/campaigns');
+        $this->webhooks = new Resources($this, '/v1/webhooks');
+        $this->domains = new Resources($this, '/v1/domains');
     }
 
     /** Checks that the API key is active. */
     public function verifyApiKey(): Response
     {
         return $this->request('POST', '/v1/auth/check');
+    }
+
+    /** Real-time email validation (syntax, typo suggestion, disposable domain, DNS MX). */
+    public function validateEmail(string $email): Response
+    {
+        return $this->request('POST', '/v1/validate', ['email' => $email]);
+    }
+
+    /** Sends a transactional SMS (OTP, AWB, order alert) to a Romanian mobile number. */
+    public function sendSms(string $to, string $text, ?string $idempotencyKey = null): Response
+    {
+        return $this->request('POST', '/v1/sms/send', ['to' => $to, 'text' => $text], $idempotencyKey ?? bin2hex(random_bytes(16)));
+    }
+
+    /** Lists recent webhook delivery events. */
+    public function listWebhookEvents(array $query = []): Response
+    {
+        $qs = http_build_query(array_filter($query, static fn ($v) => $v !== null && $v !== ''));
+        return $this->request('GET', '/v1/webhooks/events' . ($qs === '' ? '' : '?' . $qs));
+    }
+
+    /** Replays a failed or previous webhook event delivery by event ID. */
+    public function replayWebhookEvent(string $eventId): Response
+    {
+        return $this->request('POST', '/v1/webhooks/events/' . rawurlencode($eventId) . '/replay', []);
     }
 
     /**

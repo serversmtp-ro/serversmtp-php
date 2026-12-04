@@ -24,7 +24,7 @@ final class Emails
     }
 
     /**
-     * Sends up to 8 emails in one call.
+     * Sends up to 100 emails in one call.
      *
      * @param list<array<string, mixed>> $messages
      */
